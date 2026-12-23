@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Demo de documentos pendientes</title>
+<meta name="claude:search" content="Lista de documentos por enviar o subir, con responsable, fecha límite y avisos por correo. Permite agregar, buscar, filtrar, marcar como listo y configurar los recordatorios. Encabezado verde azulado sobre fondo blanco.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Libre+Caslon+Text&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e8eeee);--sua:light-dark(#4b5558,#a3b1b3);--reg:light-dark(#d5dada,#2a3639);--verde:light-dark(#0b5d63,#7cc8cd);--rojo:light-dark(#b3261e,#ff9d94);--campo:light-dark(#fff,#162023);--banda:light-dark(#0b5d63,#0a3f44)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,Arial,sans-serif;overflow-x:clip}
+header,main{padding-inline:max(16px,calc((100vw - 1080px)/2))}
+header{background:var(--banda);color:#fff;padding-block:28px 24px}
+h1,h2,dialog h3{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,46px)}
+h2{font-size:22px;padding:28px 0 10px}
+h2 small{font:500 15px Inter,Arial,sans-serif;color:var(--sua);margin-left:6px}
+.arriba{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:center}
+.cifras{display:flex;flex-wrap:wrap;gap:10px 40px;margin:22px 0 0}
+.cifras div{display:flex;align-items:baseline;gap:9px}
+.cifras b{font:400 34px/1 "Libre Caslon Text",Georgia,serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:1px solid var(--reg);background:none;border-radius:4px;cursor:pointer;font-weight:500}
+button:disabled{opacity:.5;cursor:wait}
+button.p{background:light-dark(#0b5d63,#7cc8cd);color:light-dark(#fff,#0d1416);border-color:transparent}
+header button{border-color:#ffffff80}header button.p{background:#fff;color:#0b5d63}
+:focus-visible{outline:3px solid light-dark(#e08a00,#ffc05c);outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;padding:9px 11px;border:1px solid light-dark(#8b9698,#51636a);border-radius:4px;background:var(--campo)}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--verde);margin:0;flex:none}
+.filtros{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;padding-top:20px}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:44px minmax(0,1fr) 190px auto;gap:4px 12px;align-items:center;border-top:1px solid var(--reg);padding:12px 0}
+li label{display:grid;place-items:center;width:44px;height:44px;cursor:pointer}
+li strong{font-weight:600;overflow-wrap:anywhere}
+li p{margin:0;color:var(--sua);font-size:15px;overflow-wrap:anywhere}
+.cuando b{display:block;font-weight:600;color:var(--verde)}.cuando.mal b{color:var(--rojo)}
+.cuando span{color:var(--sua);font-size:14px}
+.acc{display:flex;gap:8px}
+.listo strong{text-decoration:line-through;color:var(--sua)}
+.vacio{padding:56px 0;text-align:center;color:var(--sua);max-width:46ch;margin:auto}
+.vacio h2{color:var(--ink);padding-top:0}
+dialog{border:0;border-radius:6px;padding:24px;width:min(560px,calc(100vw - 24px));background:var(--bg);color:var(--ink);max-height:90vh;overflow:auto}
+dialog::backdrop{background:#0009}
+dialog h3{font-size:26px;margin-bottom:18px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+form>*{grid-column:1/-1}form>.m{grid-column:auto}
+form label:not(.ch){font-weight:500;font-size:15px}
+form small{display:block;color:var(--sua);font-weight:400;font-size:14px}
+.ch{display:flex;gap:10px;align-items:center;min-height:44px}
+.pie{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:6px}
+.pie .izq{margin-right:auto;color:var(--rojo)}
+.err{color:var(--rojo);margin:0;font-weight:500}.err:empty{display:none}
+#correo{background:#fff;color:#14161a;border:1px solid var(--reg);padding:16px;margin:12px 0;overflow-wrap:anywhere}
+#toast{position:fixed;inset:auto 16px 16px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:4px;display:flex;gap:14px;align-items:center;min-height:48px;z-index:9}
+#toast button{border:0;text-decoration:underline;padding:0 4px}
+#nota{margin:14px 0 0;font-size:15px}
+@media(max-width:720px){li{grid-template-columns:44px minmax(0,1fr)}.cuando,.acc{grid-column:2}.cuando b{display:inline;margin-right:8px}.filtros{grid-template-columns:1fr 1fr}.filtros>:first-child{grid-column:1/-1}}
+@media(max-width:460px){form>.m{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header>
+  <div class="arriba"><h1>Documentos pendientes</h1>
+    <div class="acc"><button id="b-config" hidden>Avisos</button><button id="b-nuevo" class="p" hidden>Agregar documento</button></div></div>
+  <div class="cifras" id="cifras" hidden>
+    <div><b id="n-atr">0</b>atrasados</div><div><b id="n-sem">0</b>vencen en 7 días</div><div><b id="n-pen">0</b>pendientes en total</div></div>
+  <p id="nota" hidden></p>
+</header>
+<main>
+  <p style="margin:16px 0 0;color:var(--sua);font-size:15px">Demostración con datos de ejemplo. No envía correos y los cambios se pierden al recargar.</p>
+  <div class="vacio" id="cargando">Cargando la lista…</div>
+  <form id="f-clave" hidden style="max-width:420px;margin:48px auto">
+    <h2 style="padding:0">Clave del equipo</h2>
+    <label for="clave">Escribe la clave o abre el enlace completo que te compartieron<input id="clave" autocomplete="off" required></label>
+    <p class="err" id="e-clave" role="alert"></p><button class="p">Entrar</button>
+  </form>
+  <div class="filtros" id="filtros" hidden>
+    <input id="q" type="search" placeholder="Buscar documento o destino" aria-label="Buscar">
+    <select id="f-persona" aria-label="Responsable"></select>
+    <select id="f-accion" aria-label="Acción"><option value="">Enviar y subir</option><option value="enviar">Por enviar</option><option value="subir">Por subir</option></select>
+  </div>
+  <div id="lista" style="padding-bottom:90px"></div>
+</main>
+
+<dialog id="d-doc" aria-labelledby="t-doc"><h3 id="t-doc">Agregar documento</h3>
+  <form id="f-doc" novalidate>
+    <label for="documento">Documento<input id="documento" maxlength="200"></label>
+    <label class="m" for="accion">Qué hay que hacer<select id="accion"><option value="enviar">Enviar</option><option value="subir">Subir</option></select></label>
+    <label class="m" for="vence">Fecha límite<input id="vence" type="date"></label>
+    <label for="destino"><span id="l-destino">A quién se envía</span><input id="destino" maxlength="200"></label>
+    <label class="m" for="responsable">Responsable<input id="responsable" list="personas" maxlength="100" autocomplete="off"></label>
+    <label class="m" for="email">Correo del responsable<input id="email" type="email" maxlength="200" autocomplete="off"></label>
+    <datalist id="personas"></datalist>
+    <label for="notas">Notas<textarea id="notas" rows="2" maxlength="1000"></textarea></label>
+    <p class="err" id="e-doc" role="alert"></p>
+    <div class="pie"><button type="button" class="izq" id="b-borrar">Eliminar</button><button type="button" data-cerrar>Cancelar</button><button class="p">Guardar</button></div>
+  </form></dialog>
+
+<dialog id="d-config" aria-labelledby="t-config"><h3 id="t-config">Avisos por correo</h3>
+  <form id="f-config" novalidate>
+    <label class="ch" for="activo"><input type="checkbox" id="activo">Enviar avisos automáticos</label>
+    <label for="diasAntes">Avisar cuántos días antes<input id="diasAntes" inputmode="numeric"><small>Separados por coma. El 0 es el mismo día en que vence.</small></label>
+    <label class="m" for="insistirCada">Si se atrasa, insistir cada (días)<input id="insistirCada" type="number" min="1" max="30"></label>
+    <label class="m" for="hora">Hora del envío<select id="hora"></select><small id="zona"></small></label>
+    <label class="ch" for="soloHabiles"><input type="checkbox" id="soloHabiles">Solo de lunes a viernes</label>
+    <label for="resumenA">Enviar un resumen diario a<input id="resumenA"><small>Uno o más correos, separados por coma. Puede quedar vacío.</small></label>
+    <p class="err" id="e-config" role="alert"></p>
+    <div class="pie"><button type="button" data-cerrar>Cancelar</button><button class="p">Guardar</button></div>
+  </form></dialog>
+
+<dialog id="d-aviso" aria-labelledby="t-aviso"><h3 id="t-aviso">Avisar ahora</h3>
+  <div>Para: <b id="a-para"></b><br>Asunto: <b id="a-asunto"></b></div><div id="correo"></div>
+  <p class="err" id="e-aviso" role="alert"></p>
+  <div class="pie"><button type="button" data-cerrar>Cancelar</button><button class="p" id="b-enviar">Enviar correo</button></div></dialog>
+
+<div id="toast" role="status" hidden><span></span><button hidden>Deshacer</button></div>
+
+<script type="text/plain" id="codigo">/**
+ * Avisos de documentos pendientes.
+ * Los datos viven en esta hoja de cálculo y los correos salen de la cuenta que la instala.
+ * Las funciones terminadas en "_" son privadas: la página no puede llamarlas.
+ */
+const HOJA = 'Pendientes';
+const COLUMNAS = ['id', 'documento', 'accion', 'destino', 'responsable', 'correo', 'vence', 'notas', 'estado', 'creado', 'completado', 'ultimoAviso'];
+const CONFIG_INICIAL = { activo: true, hora: 8, diasAntes: [3, 1, 0], insistirCada: 2, soloHabiles: true, resumenA: [] };
+
+/* ---------- Instalación ---------- */
+
+/** Ejecutar una vez desde el editor. Se puede repetir sin perder datos. */
+function instalar() {
+  const props = PropertiesService.getScriptProperties();
+  if (!props.getProperty('clave')) props.setProperty('clave', Utilities.getUuid().replace(/-/g, '').slice(0, 20));
+  if (!props.getProperty('config')) props.setProperty('config', JSON.stringify(CONFIG_INICIAL));
+  hoja_();
+  programar_(leerConfig_().hora);
+}
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('Avisos')
+    .addItem('Ver enlace para el equipo', 'verEnlace')
+    .addItem('Enviar los avisos de hoy', 'enviarAvisosDiarios')
+    .addToUi();
+}
+
+function verEnlace() {
+  const ui = SpreadsheetApp.getUi();
+  const url = enlace_();
+  ui.alert(url ? 'Comparte este enlace solo con tu equipo:\n\n' + url
+    : 'Primero implementa la aplicación web y abre una vez su dirección terminada en /exec. Después vuelve aquí.');
+}
+
+function programar_(hora) {
+  ScriptApp.getProjectTriggers().forEach(t => {
+    if (t.getHandlerFunction() === 'enviarAvisosDiarios') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('enviarAvisosDiarios').timeBased().everyDays(1).atHour(hora).create();
+}
+
+/* ---------- Página ---------- */
+
+function doGet() {
+  const url = ScriptApp.getService().getUrl();
+  if (/\/exec$/.test(url || '')) PropertiesService.getScriptProperties().setProperty('url', url);
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle('Documentos pendientes')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+function apiCargar(clave) {
+  autorizar_(clave);
+  return estado_();
+}
+
+function apiGuardar(clave, datos) {
+  autorizar_(clave);
+  const limpio = validar_(datos);
+  return conBloqueo_(() => {
+    const previo = leer_().find(p => p.id === String(datos.id || ''));
+    const p = Object.assign({ id: Utilities.getUuid(), estado: 'pendiente', creado: hoy_(), completado: '', ultimoAviso: '' }, previo, limpio);
+    // Si cambia la fecha o la persona, los avisos empiezan de nuevo.
+    if (previo && (previo.vence !== p.vence || previo.correo !== p.correo)) p.ultimoAviso = '';
+    escribir_(p);
+    return estado_();
+  });
+}
+
+function apiMarcar(clave, id, listo) {
+  autorizar_(clave);
+  return conBloqueo_(() => {
+    const p = buscar_(id);
+    p.estado = listo ? 'listo' : 'pendiente';
+    p.completado = listo ? hoy_() : '';
+    escribir_(p);
+    return estado_();
+  });
+}
+
+function apiBorrar(clave, id) {
+  autorizar_(clave);
+  return conBloqueo_(() => {
+    hoja_().deleteRow(buscar_(id)._fila);
+    return estado_();
+  });
+}
+
+function apiConfig(clave, c) {
+  autorizar_(clave);
+  const entero = (v, min, max, nombre) => {
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < min || n > max) throw new Error(nombre + ' debe ser un número entre ' + min + ' y ' + max + '.');
+    return n;
+  };
+  const dias = [...new Set((c.diasAntes || []).map(d => entero(d, 0, 60, 'Cada día de aviso')))].sort((a, b) => b - a);
+  if (!dias.length) throw new Error('Indica al menos un día de aviso.');
+  const correos = [...new Set((c.resumenA || []).map(x => String(x).trim().toLowerCase()).filter(Boolean))];
+  correos.forEach(validarCorreo_);
+  const config = {
+    activo: !!c.activo,
+    hora: entero(c.hora, 0, 23, 'La hora'),
+    diasAntes: dias,
+    insistirCada: entero(c.insistirCada, 1, 30, 'La insistencia'),
+    soloHabiles: !!c.soloHabiles,
+    resumenA: correos
+  };
+  return conBloqueo_(() => {
+    PropertiesService.getScriptProperties().setProperty('config', JSON.stringify(config));
+    programar_(config.hora);
+    return estado_();
+  });
+}
+
+function apiVistaPrevia(clave, id) {
+  autorizar_(clave);
+  const p = buscar_(id);
+  return { para: p.correo, asunto: asunto_([p], hoy_()), html: cuerpo_(p.responsable, [p], hoy_()) };
+}
+
+function apiAvisarAhora(clave, id) {
+  autorizar_(clave);
+  return conBloqueo_(() => {
+    const p = buscar_(id);
+    if (p.estado === 'listo') throw new Error('Este documento ya está listo.');
+    enviar_(p.correo, p.responsable, [p], hoy_());
+    p.ultimoAviso = hoy_();
+    escribir_(p);
+    return estado_();
+  });
+}
+
+/* ---------- Avisos diarios ---------- */
+
+function enviarAvisosDiarios() {
+  conBloqueo_(() => {
+    const cfg = leerConfig_();
+    const hoy = hoy_();
+    if (!cfg.activo) return;
+    if (cfg.soloHabiles && [0, 6].includes(new Date(hoy + 'T12:00:00Z').getUTCDay())) return;
+
+    const pendientes = leer_().filter(p => p.estado !== 'listo');
+    const porCorreo = {};
+    pendientes.filter(p => tocaAviso_(p, hoy, cfg)).forEach(p => (porCorreo[p.correo] = porCorreo[p.correo] || []).push(p));
+
+    const errores = [];
+    Object.keys(porCorreo).forEach(correo => {
+      try {
+        enviar_(correo, porCorreo[correo][0].responsable, porCorreo[correo], hoy);
+        porCorreo[correo].forEach(p => { p.ultimoAviso = hoy; escribir_(p); });
+      } catch (e) {
+        errores.push(correo + ': ' + e.message);
+      }
+    });
+
+    // El resumen sale una vez al día, aunque la función se ejecute de nuevo.
+    const props = PropertiesService.getScriptProperties();
+    const abiertos = pendientes.filter(p => dias_(hoy, p.vence) <= 7);
+    if (cfg.resumenA.length && abiertos.length && props.getProperty('ultimoResumen') !== hoy) {
+      try {
+        MailApp.sendEmail({ to: cfg.resumenA.join(','), subject: 'Resumen: ' + asunto_(abiertos, hoy), htmlBody: cuerpo_('', abiertos, hoy), name: 'Documentos pendientes' });
+        props.setProperty('ultimoResumen', hoy);
+      } catch (e) {
+        errores.push('resumen: ' + e.message);
+      }
+    }
+    // Al fallar, Google avisa por correo al dueño de la hoja.
+    if (errores.length) throw new Error('No se pudieron enviar algunos avisos. ' + errores.join(' | '));
+  });
+}
+
+/**
+ * Antes de vencer: un aviso por cada plazo configurado (por ejemplo 3, 1 y 0 días antes).
+ * Si un día no se envió, el siguiente lo recupera. Después de vencer: insiste cada N días.
+ */
+function tocaAviso_(p, hoy, cfg) {
+  if (p.estado === 'listo' || !p.vence || !p.correo) return false;
+  const faltan = dias_(hoy, p.vence);
+  if (faltan < 0) return !p.ultimoAviso || p.ultimoAviso <= p.vence || dias_(p.ultimoAviso, hoy) >= cfg.insistirCada;
+  const plazos = cfg.diasAntes.filter(d => d >= faltan);
+  if (!plazos.length) return false;
+  return !p.ultimoAviso || dias_(p.ultimoAviso, p.vence) > Math.min.apply(null, plazos);
+}
+
+function enviar_(correo, nombre, lista, hoy) {
+  if (MailApp.getRemainingDailyQuota() < 1) throw new Error('Se alcanzó el límite diario de correos de Google.');
+  MailApp.sendEmail({ to: correo, subject: asunto_(lista, hoy), htmlBody: cuerpo_(nombre, lista, hoy), name: 'Documentos pendientes' });
+}
+
+function asunto_(lista, hoy) {
+  const atrasados = lista.filter(p => dias_(hoy, p.vence) < 0).length;
+  if (lista.length === 1) return (atrasados ? 'Atrasado: ' : 'Pendiente: ') + accion_(lista[0]) + ' ' + lista[0].documento;
+  return lista.length + ' documentos pendientes' + (atrasados ? ', ' + atrasados + (atrasados === 1 ? ' atrasado' : ' atrasados') : '');
+}
+
+function cuerpo_(nombre, lista, hoy) {
+  const filas = lista.slice().sort((a, b) => a.vence < b.vence ? -1 : 1).map(p => {
+    const n = dias_(hoy, p.vence);
+    return '<tr><td style="padding:14px 0;border-top:1px solid #d5dada">'
+      + '<div style="font-size:17px;font-weight:600">' + esc_(p.documento) + '</div>'
+      + '<div style="color:#4b5558">' + accion_(p) + (p.destino ? (p.accion === 'subir' ? ' en ' : ' a ') + esc_(p.destino) : '')
+      + (nombre ? '' : ' · ' + esc_(p.responsable)) + '</div>'
+      + '<div style="font-weight:600;color:' + (n < 0 ? '#b3261e' : '#0b5d63') + '">' + plazo_(n) + ' (' + p.vence.split('-').reverse().join('-') + ')</div>'
+      + (p.notas ? '<div style="color:#4b5558">' + esc_(p.notas) + '</div>' : '') + '</td></tr>';
+  }).join('');
+  const url = enlace_();
+  return '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#14161a;max-width:560px">'
+    + '<p>' + (nombre ? 'Hola ' + esc_(nombre) + ', tienes esto pendiente:' : 'Esto está atrasado o vence en los próximos 7 días:') + '</p>'
+    + '<table width="100%" cellspacing="0" cellpadding="0">' + filas + '</table>'
+    + (url ? '<p style="margin-top:20px"><a href="' + esc_(url) + '" style="background:#0b5d63;color:#fff;padding:12px 18px;text-decoration:none;display:inline-block">Abrir la lista y marcar como listo</a></p>' : '')
+    + '</div>';
+}
+
+function accion_(p) { return p.accion === 'subir' ? 'Subir' : 'Enviar'; }
+function plazo_(n) {
+  if (n < -1) return 'Atrasado hace ' + -n + ' días';
+  if (n === -1) return 'Venció ayer';
+  if (n === 0) return 'Vence hoy';
+  if (n === 1) return 'Vence mañana';
+  return 'Vence en ' + n + ' días';
+}
+
+/* ---------- Datos ---------- */
+
+function estado_() {
+  return {
+    hoy: hoy_(),
+    zona: Session.getScriptTimeZone(),
+    config: leerConfig_(),
+    pendientes: leer_().map(p => { const c = Object.assign({}, p); delete c._fila; return c; })
+  };
+}
+
+function hoja_() {
+  const libro = SpreadsheetApp.getActive();
+  let h = libro.getSheetByName(HOJA);
+  if (!h) {
+    h = libro.insertSheet(HOJA);
+    h.getRange(1, 1, h.getMaxRows(), COLUMNAS.length).setNumberFormat('@');
+    h.getRange(1, 1, 1, COLUMNAS.length).setValues([COLUMNAS]).setFontWeight('bold');
+    h.setFrozenRows(1);
+  }
+  return h;
+}
+
+function leer_() {
+  const h = hoja_();
+  const n = h.getLastRow() - 1;
+  if (n < 1) return [];
+  const zona = Session.getScriptTimeZone();
+  return h.getRange(2, 1, n, COLUMNAS.length).getValues().map((fila, i) => {
+    const p = { _fila: i + 2 };
+    COLUMNAS.forEach((c, j) => {
+      const v = fila[j];
+      p[c] = Object.prototype.toString.call(v) === '[object Date]' ? Utilities.formatDate(v, zona, 'yyyy-MM-dd') : String(v);
+    });
+    return p;
+  }).filter(p => p.id);
+}
+
+function buscar_(id) {
+  const p = leer_().find(x => x.id === String(id));
+  if (!p) throw new Error('Ese documento ya no existe. Actualiza la página.');
+  return p;
+}
+
+function escribir_(p) {
+  const h = hoja_();
+  // El apóstrofo inicial hace que Sheets guarde texto y nunca lo interprete como fórmula o fecha.
+  const fila = COLUMNAS.map(c => p[c] ? "'" + p[c] : '');
+  const n = p._fila || h.getLastRow() + 1;
+  if (n > h.getMaxRows()) {
+    h.insertRowsAfter(h.getMaxRows(), 200);
+    h.getRange(n, 1, 200, COLUMNAS.length).setNumberFormat('@');
+  }
+  h.getRange(n, 1, 1, COLUMNAS.length).setValues([fila]);
+}
+
+function validar_(d) {
+  d = d || {};
+  const texto = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
+  const p = {
+    documento: texto(d.documento, 200),
+    accion: d.accion === 'subir' ? 'subir' : 'enviar',
+    destino: texto(d.destino, 200),
+    responsable: texto(d.responsable, 100),
+    correo: texto(d.correo, 200).toLowerCase(),
+    vence: texto(d.vence, 10),
+    notas: texto(d.notas, 1000)
+  };
+  if (!p.documento) throw new Error('Escribe el nombre del documento.');
+  if (!p.responsable) throw new Error('Escribe quién es responsable.');
+  validarCorreo_(p.correo);
+  const f = new Date(p.vence + 'T12:00:00Z');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.vence) || isNaN(f) || f.toISOString().slice(0, 10) !== p.vence) throw new Error('Elige una fecha límite válida.');
+  return p;
+}
+
+function validarCorreo_(c) {
+  if (!/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(c)) throw new Error('Este correo no es válido: ' + (c || '(vacío)'));
+}
+
+/* ---------- Utilidades ---------- */
+
+function autorizar_(clave) {
+  const real = PropertiesService.getScriptProperties().getProperty('clave');
+  if (!real || String(clave || '') !== real) throw new Error('CLAVE');
+}
+
+function leerConfig_() {
+  return Object.assign({}, CONFIG_INICIAL, JSON.parse(PropertiesService.getScriptProperties().getProperty('config') || '{}'));
+}
+
+function enlace_() {
+  const props = PropertiesService.getScriptProperties();
+  const url = props.getProperty('url');
+  return url ? url + '?k=' + props.getProperty('clave') : '';
+}
+
+function conBloqueo_(f) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const r = f();
+    SpreadsheetApp.flush();
+    return r;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function hoy_() { return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'); }
+function dias_(a, b) { return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5); }
+function esc_(s) { return String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'); }
+</script>
+<script>
+/* Demostración: el mismo código de la web, sobre una imitación en memoria de Google. No envía correos. */
+// Imitación mínima de los servicios de Google, para pruebas y para la demostración.
+function crearGas({ ahora = () => new Date(), zona = 'America/Santiago' } = {}) {
+  const props = {}, hojas = {}, correos = [], triggers = []; let cuota = 100;
+  const celda = v => typeof v === 'string' && v[0] === "'" ? v.slice(1) : v;
+  function hoja() {
+    const f = [];
+    return { f, getMaxRows: () => 1000, getLastRow: () => f.length, setFrozenRows() {}, deleteRow(n) { f.splice(n - 1, 1); },
+      getRange: (r, c, n, m) => { const o = { setNumberFormat: () => o, setFontWeight: () => o,
+        setValues(v) { v.forEach((x, i) => f[r - 1 + i] = x.map(celda)); return o; }, getValues: () => f.slice(r - 1, r - 1 + n).map(x => x.slice()) }; return o; } };
+  }
+  return { correos, props, hojas, triggers, setCuota: n => cuota = n, g: {
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = String(v); } }) },
+    Utilities: { getUuid: () => 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16)),
+      formatDate: (d, z) => new Intl.DateTimeFormat('en-CA', { timeZone: z, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d) },
+    Session: { getScriptTimeZone: () => zona },
+    SpreadsheetApp: { getActive: () => ({ getSheetByName: n => hojas[n] || null, insertSheet: n => hojas[n] = hoja() }), flush() {} },
+    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    ScriptApp: { getProjectTriggers: () => triggers.slice(), deleteTrigger: t => triggers.splice(triggers.indexOf(t), 1),
+      newTrigger: fn => { const t = { getHandlerFunction: () => fn, timeBased: () => t, everyDays: () => t, atHour: h => (t.h = h, t), create: () => triggers.push(t) }; return t; },
+      getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/EJEMPLO/exec' }) },
+    HtmlService: { createHtmlOutputFromFile: () => { const o = { setTitle: () => o, addMetaTag: () => o }; return o; } },
+    MailApp: { getRemainingDailyQuota: () => cuota, sendEmail: m => { if (/falla/.test(m.to)) throw new Error('rechazado'); correos.push(m); cuota--; } },
+    Date: class extends Date { constructor(...a) { a.length ? super(...a) : super(ahora()); } }
+  } };
+}
+if (typeof module !== 'undefined') module.exports = crearGas;
+
+{
+const G = crearGas({ zona: Intl.DateTimeFormat().resolvedOptions().timeZone });
+const servidor = new Function(...Object.keys(G.g), '"use strict";' + document.getElementById('codigo').textContent + ';return { instalar, doGet, apiCargar, apiGuardar, apiMarcar, apiBorrar, apiConfig, apiVistaPrevia, apiAvisarAhora, hoy_ };')(...Object.values(G.g));
+servidor.instalar(); servidor.doGet();
+const k = G.props.clave, dia = n => new Date(Date.parse(servidor.hoy_() + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+[['Contrato de arriendo firmado','enviar','Corredora','Ana Soto',-2,'Falta la firma del aval'],['Liquidaciones de sueldo','subir','Portal de la Dirección del Trabajo','Luis Vera',0,''],['Certificado de cotizaciones','enviar','Contadora','Ana Soto',1,''],['Factura de mantención','subir','Carpeta compartida','Marta Díaz',5,''],['Póliza de seguro renovada','enviar','Administración','Luis Vera',18,''],['Acta de la reunión','subir','Carpeta compartida','Marta Díaz',-6,'']]
+.forEach((d, i) => { const e = servidor.apiGuardar(k, { documento: d[0], accion: d[1], destino: d[2], responsable: d[3], correo: d[3].split(' ')[0].toLowerCase() + '@ejemplo.com', vence: dia(d[4]), notas: d[5] }); if (i === 5) servidor.apiMarcar(k, e.pendientes[5].id, true); });
+const corredor = (ok, mal) => new Proxy({}, { get: (_, n) => n === 'withSuccessHandler' ? f => corredor(f, mal) : n === 'withFailureHandler' ? f => corredor(ok, f)
+  : (...a) => setTimeout(() => { let r; try { r = structuredClone(servidor[n](...a)); } catch (e) { return mal(e); } ok(r); }, 120) });
+window.google = { script: { run: corredor(), url: { getLocation: f => f({ parameter: { k } }) } } };
+window.ENVIO_DEMO = 'Demostración: aquí se habría enviado el correo';
+}
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const dias = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
+const fecha = f => new Date(f + 'T12:00:00Z').toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+let clave = '', datos = null, actual = null, reloj;
+
+const api = (fn, ...args) => new Promise((ok, mal) => google.script.run.withSuccessHandler(ok).withFailureHandler(mal)[fn](clave, ...args));
+const mensaje = e => String(e && e.message || e).replace(/^(Error|Exception): /, '');
+
+function toast(texto, deshacer) {
+  const t = $('toast'), b = t.querySelector('button');
+  t.querySelector('span').textContent = texto;
+  b.hidden = !deshacer; b.onclick = () => { t.hidden = true; deshacer(); };
+  t.hidden = false; clearTimeout(reloj); reloj = setTimeout(() => t.hidden = true, 7000);
+}
+function pedirClave(error) {
+  $('cargando').hidden = true; $('f-clave').hidden = false; $('e-clave').textContent = error || '';
+}
+/* Ejecuta un cambio en el servidor, vuelve a dibujar y muestra el error donde corresponde. */
+async function cambiar(promesa, { boton, error, dialogo } = {}) {
+  if (boton) boton.disabled = true;
+  if (error) error.textContent = '';
+  try { datos = await promesa; if (dialogo) dialogo.close(); pintar(); return true; }
+  catch (e) { if (error) error.textContent = mensaje(e); else { toast('No se pudo guardar. ' + mensaje(e)); pintar(); } return false; }
+  finally { if (boton) boton.disabled = false; }
+}
+
+function fila(p) {
+  const n = dias(datos.hoy, p.vence), listo = p.estado === 'listo';
+  const cuando = listo ? 'Listo' : n < -1 ? `Hace ${-n} días` : n === -1 ? 'Venció ayer' : n === 0 ? 'Vence hoy' : n === 1 ? 'Vence mañana' : `En ${n} días`;
+  return `<li class="${listo ? 'listo' : ''}"><label><input type="checkbox" data-marcar="${esc(p.id)}" ${listo ? 'checked' : ''} aria-label="Marcar ${esc(p.documento)} como listo"></label>
+  <div><strong>${esc(p.documento)}</strong><p>${p.accion === 'subir' ? 'Subir' : 'Enviar'}${p.destino ? (p.accion === 'subir' ? ' en ' : ' a ') + esc(p.destino) : ''} · ${esc(p.responsable)}</p>${p.notas ? `<p>${esc(p.notas)}</p>` : ''}</div>
+  <div class="cuando ${!listo && n < 0 ? 'mal' : ''}"><b>${cuando}</b><span>${esc(fecha(listo && p.completado ? p.completado : p.vence))}${!listo && p.ultimoAviso ? ' · avisado el ' + esc(p.ultimoAviso.slice(8) + '-' + p.ultimoAviso.slice(5, 7)) : ''}</span></div>
+  <div class="acc">${listo ? '' : `<button data-avisar="${esc(p.id)}">Avisar</button>`}<button data-editar="${esc(p.id)}">Editar</button></div></li>`;
+}
+function pintar() {
+  const todos = datos.pendientes, abiertos = todos.filter(p => p.estado !== 'listo');
+  for (const id of ['b-config', 'b-nuevo', 'cifras']) $(id).hidden = false;
+  $('cargando').hidden = $('f-clave').hidden = true;
+  $('filtros').hidden = !todos.length;
+  $('n-atr').textContent = abiertos.filter(p => p.vence < datos.hoy).length;
+  $('n-sem').textContent = abiertos.filter(p => { const n = dias(datos.hoy, p.vence); return n >= 0 && n <= 7; }).length;
+  $('n-pen').textContent = abiertos.length;
+  $('nota').hidden = datos.config.activo; $('nota').textContent = 'Los avisos automáticos están apagados.';
+
+  const personas = [...new Map(todos.map(p => [p.correo, p.responsable]))].sort((a, b) => a[1].localeCompare(b[1]));
+  const elegida = $('f-persona').value;
+  $('f-persona').innerHTML = '<option value="">Todo el equipo</option>' + personas.map(([c, n]) => `<option value="${esc(c)}">${esc(n)}</option>`).join('');
+  $('f-persona').value = personas.some(([c]) => c === elegida) ? elegida : '';
+  $('personas').innerHTML = personas.map(([, n]) => `<option value="${esc(n)}">`).join('');
+
+  const q = $('q').value.trim().toLowerCase(), per = $('f-persona').value, acc = $('f-accion').value;
+  const vis = todos.filter(p => (!per || p.correo === per) && (!acc || p.accion === acc) && (!q || (p.documento + ' ' + p.destino + ' ' + p.responsable).toLowerCase().includes(q)))
+    .sort((a, b) => a.vence < b.vence ? -1 : a.vence > b.vence ? 1 : 0);
+  const grupo = p => p.estado === 'listo' ? 3 : p.vence < datos.hoy ? 0 : dias(datos.hoy, p.vence) <= 7 ? 1 : 2;
+  const html = ['Atrasados', 'Próximos 7 días', 'Más adelante', 'Listos'].map((t, i) => {
+    let g = vis.filter(p => grupo(p) === i);
+    if (i === 3) g = g.sort((a, b) => a.completado < b.completado ? 1 : -1).slice(0, 50);
+    return g.length ? `<section><h2>${t}<small>${g.length}</small></h2><ul>${g.map(fila).join('')}</ul></section>` : '';
+  }).join('');
+  $('lista').innerHTML = html || (todos.length ? '<div class="vacio"><h2>Nada coincide</h2>Prueba con otra búsqueda o quita los filtros.</div>'
+    : '<div class="vacio"><h2>Aún no hay documentos</h2>Agrega el primero con su responsable y fecha límite. La web le avisará por correo cuando se acerque el plazo.</div>');
+}
+
+function abrirDoc(p) {
+  actual = p || null;
+  $('t-doc').textContent = p ? 'Editar documento' : 'Agregar documento';
+  const v = p || { accion: 'enviar' };
+  for (const c of ['documento', 'accion', 'vence', 'destino', 'responsable', 'notas']) $(c).value = v[c] || '';
+  $('email').value = v.correo || ''; $('b-borrar').hidden = !p; $('e-doc').textContent = '';
+  $('accion').onchange(); $('d-doc').showModal(); $('documento').focus();
+}
+$('accion').onchange = () => $('l-destino').textContent = $('accion').value === 'subir' ? 'Dónde se sube' : 'A quién se envía';
+$('responsable').onchange = () => {
+  const p = datos.pendientes.find(x => x.responsable.toLowerCase() === $('responsable').value.trim().toLowerCase());
+  if (p && !$('email').value) $('email').value = p.correo;
+};
+$('b-nuevo').onclick = () => abrirDoc();
+$('f-doc').onsubmit = async e => {
+  e.preventDefault();
+  const p = { id: actual ? actual.id : '', correo: $('email').value };
+  for (const c of ['documento', 'accion', 'vence', 'destino', 'responsable', 'notas']) p[c] = $(c).value;
+  if (await cambiar(api('apiGuardar', p), { boton: e.submitter, error: $('e-doc'), dialogo: $('d-doc') })) toast('Documento guardado');
+};
+$('b-borrar').onclick = async e => {
+  const p = actual;
+  if (await cambiar(api('apiBorrar', p.id), { boton: e.currentTarget, error: $('e-doc'), dialogo: $('d-doc') }))
+    toast('Documento eliminado', () => cambiar(api('apiGuardar', { ...p, id: '' })));
+};
+
+$('hora').innerHTML = [...Array(24).keys()].map(h => `<option value="${h}">${h}:00 a ${(h + 1) % 24}:00</option>`).join('');
+$('b-config').onclick = () => {
+  const c = datos.config;
+  $('activo').checked = c.activo; $('soloHabiles').checked = c.soloHabiles;
+  $('diasAntes').value = c.diasAntes.join(', '); $('insistirCada').value = c.insistirCada; $('hora').value = c.hora;
+  $('resumenA').value = c.resumenA.join(', '); $('zona').textContent = 'Zona horaria: ' + datos.zona; $('e-config').textContent = '';
+  $('d-config').showModal();
+};
+$('f-config').onsubmit = async e => {
+  e.preventDefault();
+  const partes = id => $(id).value.split(/[,;\s]+/).filter(Boolean);
+  const c = { activo: $('activo').checked, soloHabiles: $('soloHabiles').checked, diasAntes: partes('diasAntes'), insistirCada: $('insistirCada').value, hora: $('hora').value, resumenA: partes('resumenA') };
+  if (await cambiar(api('apiConfig', c), { boton: e.submitter, error: $('e-config'), dialogo: $('d-config') })) toast('Avisos actualizados');
+};
+
+$('lista').onchange = async e => {
+  const id = e.target.dataset.marcar; if (!id) return;
+  const listo = e.target.checked; e.target.disabled = true;
+  if (await cambiar(api('apiMarcar', id, listo))) toast(listo ? 'Marcado como listo' : 'Vuelve a estar pendiente', () => cambiar(api('apiMarcar', id, !listo)));
+};
+$('lista').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.editar) return abrirDoc(datos.pendientes.find(p => p.id === b.dataset.editar));
+  actual = datos.pendientes.find(p => p.id === b.dataset.avisar); b.disabled = true;
+  try {
+    const v = await api('apiVistaPrevia', actual.id);
+    $('a-para').textContent = v.para; $('a-asunto').textContent = v.asunto; $('correo').innerHTML = v.html; $('e-aviso').textContent = '';
+    $('d-aviso').showModal();
+  } catch (x) { toast(mensaje(x)); } finally { b.disabled = false; }
+};
+$('b-enviar').onclick = async e => {
+  const para = actual.correo;
+  if (await cambiar(api('apiAvisarAhora', actual.id), { boton: e.currentTarget, error: $('e-aviso'), dialogo: $('d-aviso') })) toast(window.ENVIO_DEMO || 'Correo enviado a ' + para);
+};
+
+document.querySelectorAll('[data-cerrar]').forEach(b => b.onclick = () => b.closest('dialog').close());
+$('q').oninput = $('f-persona').onchange = $('f-accion').onchange = () => pintar();
+
+async function entrar() {
+  try { datos = await api('apiCargar'); try { localStorage.setItem('clave-docs', clave); } catch (e) {} pintar(); }
+  catch (e) {
+    const m = mensaje(e);
+    if (m.includes('CLAVE')) pedirClave(clave ? 'La clave no es correcta.' : '');
+    else { $('cargando').hidden = false; $('cargando').textContent = 'No se pudo cargar la lista. ' + m; }
+  }
+}
+$('f-clave').onsubmit = e => {
+  e.preventDefault();
+  const v = $('clave').value.trim(), m = v.match(/[?&]k=([^&#]+)/);
+  clave = m ? m[1] : v; entrar();
+};
+google.script.url.getLocation(l => {
+  clave = l.parameter.k || '';
+  if (!clave) try { clave = localStorage.getItem('clave-docs') || ''; } catch (e) {}
+  entrar();
+});
+}
+</script>
+</body>
+</html>
