@@ -15,12 +15,18 @@ Para probar, agrega un documento a tu nombre y pulsa **Avisar**.
 
 ## Qué conviene saber
 
-- La web no pide clave: cualquiera que tenga el enlace puede ver y cambiar la lista, y enviar correos desde tu cuenta. Compártelo solo con tu equipo y no lo publiques. Los correos de aviso también lo incluyen.
+- La web no pide clave: cualquiera que tenga el enlace puede ver y cambiar la lista, y enviar correos desde tu cuenta. Compártelo solo con tu equipo y no lo publiques. Los correos no incluyen el enlace, salvo que lo actives en **Avisos**.
 - Una cuenta de Gmail normal puede enviar a 100 destinatarios al día, y una de Google Workspace a 1.500 ([límites de Google](https://developers.google.com/apps-script/guides/services/quotas)).
 - La hora del envío usa la zona horaria que aparece en **Avisos** dentro de la web. Si no es la tuya, cámbiala en la configuración del proyecto de Apps Script.
 - Los documentos se guardan en la pestaña "Pendientes" de la hoja. No cambies el orden de sus columnas.
 - Si después cambias el código, publícalo en **Implementar > Administrar implementaciones**, editando la que ya existe con una versión nueva. Así el enlace no cambia.
 
-## Si ya la tenías instalada con clave
+## Si los correos llegan a spam
+
+- Cada persona debe abrir el aviso en spam y marcarlo como **No es spam**, y agregar a sus contactos la cuenta que los envía.
+- Deja apagada la opción **Incluir el enlace a esta lista en los correos**. Los enlaces a `script.google.com` se han usado en [campañas de phishing](https://cofense.com/blog/behind-the-script-unmasking-phishing-attacks-using-google-apps-script), y eso puede perjudicar a los tuyos.
+- Mientras pruebas, evita enviar muchos avisos iguales seguidos.
+
+## Si ya tenías instalada una versión anterior
 
 Reemplaza el contenido de los dos archivos, `Codigo.gs` e `Index.html`, y guarda. Tienen que ser ambos, porque cambian juntos. Después entra en **Implementar > Administrar implementaciones**, edita la que ya existe y elige **Nueva versión**. La lista y el enlace se conservan.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Documentos pendientes</title>
-<meta name="claude:search" content="Lista de documentos por enviar o subir, con responsable, fecha límite y avisos por correo. Permite agregar, buscar, filtrar, marcar como listo y configurar los recordatorios. Encabezado verde azulado sobre fondo blanco.">
+<meta name="claude:search" content="Lista de documentos que caducan o que hay que enviar o subir, con responsable, fecha y avisos por correo. Permite agregar, buscar, filtrar, marcar como listo y configurar los recordatorios. Encabezado verde azulado sobre fondo blanco.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Libre+Caslon+Text&display=swap">
 <style>
@@ -74,7 +74,7 @@ form small{display:block;color:var(--sua);font-weight:400;font-size:14px}
   <div class="filtros" id="filtros" hidden>
     <input id="q" type="search" placeholder="Buscar documento o destino" aria-label="Buscar">
     <select id="f-persona" aria-label="Responsable"></select>
-    <select id="f-accion" aria-label="Acción"><option value="">Enviar y subir</option><option value="enviar">Por enviar</option><option value="subir">Por subir</option></select>
+    <select id="f-accion" aria-label="Acción"><option value="">Todos los tipos</option><option value="renovar">Que caducan</option><option value="enviar">Por enviar</option><option value="subir">Por subir</option></select>
   </div>
   <div id="lista" style="padding-bottom:90px"></div>
 </main>
@@ -82,8 +82,8 @@ form small{display:block;color:var(--sua);font-weight:400;font-size:14px}
 <dialog id="d-doc" aria-labelledby="t-doc"><h3 id="t-doc">Agregar documento</h3>
   <form id="f-doc" novalidate>
     <label for="documento">Documento<input id="documento" maxlength="200"></label>
-    <label class="m" for="accion">Qué hay que hacer<select id="accion"><option value="enviar">Enviar</option><option value="subir">Subir</option></select></label>
-    <label class="m" for="vence">Fecha límite<input id="vence" type="date"></label>
+    <label class="m" for="accion">Tipo de aviso<select id="accion"><option value="renovar">Caduca y hay que renovarlo</option><option value="enviar">Hay que enviarlo</option><option value="subir">Hay que subirlo</option></select></label>
+    <label class="m" for="vence"><span id="l-vence">Fecha límite</span><input id="vence" type="date"></label>
     <label for="destino"><span id="l-destino">A quién se envía</span><input id="destino" maxlength="200"></label>
     <label class="m" for="responsable">Responsable<input id="responsable" list="personas" maxlength="100" autocomplete="off"></label>
     <label class="m" for="email">Correo del responsable<input id="email" type="email" maxlength="200" autocomplete="off"></label>
@@ -96,11 +96,13 @@ form small{display:block;color:var(--sua);font-weight:400;font-size:14px}
 <dialog id="d-config" aria-labelledby="t-config"><h3 id="t-config">Avisos por correo</h3>
   <form id="f-config" novalidate>
     <label class="ch" for="activo"><input type="checkbox" id="activo">Enviar avisos automáticos</label>
-    <label for="diasAntes">Avisar cuántos días antes<input id="diasAntes" inputmode="numeric"><small>Separados por coma. El 0 es el mismo día en que vence.</small></label>
+    <label for="diasCaduca">Si un documento caduca, avisar cuántos días antes<input id="diasCaduca" inputmode="numeric"><small>Separados por coma. El 0 es el mismo día.</small></label>
+    <label for="diasAntes">Si hay que enviarlo o subirlo, avisar cuántos días antes<input id="diasAntes" inputmode="numeric"></label>
     <label class="m" for="insistirCada">Si se atrasa, insistir cada (días)<input id="insistirCada" type="number" min="1" max="30"></label>
     <label class="m" for="hora">Hora del envío<select id="hora"></select><small id="zona"></small></label>
     <label class="ch" for="soloHabiles"><input type="checkbox" id="soloHabiles">Solo de lunes a viernes</label>
     <label for="resumenA">Enviar un resumen diario a<input id="resumenA"><small>Uno o más correos, separados por coma. Puede quedar vacío.</small></label>
+    <label class="ch" for="incluirEnlace"><input type="checkbox" id="incluirEnlace"><span>Incluir el enlace a esta lista en los correos<small>Puede hacer que lleguen a spam.</small></span></label>
     <p class="err" id="e-config" role="alert"></p>
     <div class="pie"><button type="button" data-cerrar>Cancelar</button><button class="p">Guardar</button></div>
   </form></dialog>
@@ -139,10 +141,10 @@ async function cambiar(promesa, { boton, error, dialogo } = {}) {
 }
 
 function fila(p) {
-  const n = dias(datos.hoy, p.vence), listo = p.estado === 'listo';
-  const cuando = listo ? 'Listo' : n < -1 ? `Hace ${-n} días` : n === -1 ? 'Venció ayer' : n === 0 ? 'Vence hoy' : n === 1 ? 'Vence mañana' : `En ${n} días`;
+  const n = dias(datos.hoy, p.vence), listo = p.estado === 'listo', cad = p.accion === 'renovar';
+  const cuando = listo ? 'Listo' : n < -1 ? `${cad ? 'Caducó hace' : 'Hace'} ${-n} días` : n === -1 ? (cad ? 'Caducó ayer' : 'Venció ayer') : (cad ? 'Caduca ' : 'Vence ') + (n === 0 ? 'hoy' : n === 1 ? 'mañana' : `en ${n} días`);
   return `<li class="${listo ? 'listo' : ''}"><label><input type="checkbox" data-marcar="${esc(p.id)}" ${listo ? 'checked' : ''} aria-label="Marcar ${esc(p.documento)} como listo"></label>
-  <div><strong>${esc(p.documento)}</strong><p>${p.accion === 'subir' ? 'Subir' : 'Enviar'}${p.destino ? (p.accion === 'subir' ? ' en ' : ' a ') + esc(p.destino) : ''} · ${esc(p.responsable)}</p>${p.notas ? `<p>${esc(p.notas)}</p>` : ''}</div>
+  <div><strong>${esc(p.documento)}</strong><p>${{ subir: 'Subir', renovar: 'Renovar' }[p.accion] || 'Enviar'}${p.destino ? (p.accion === 'enviar' ? ' a ' : ' en ') + esc(p.destino) : ''} · ${esc(p.responsable)}</p>${p.notas ? `<p>${esc(p.notas)}</p>` : ''}</div>
   <div class="cuando ${!listo && n < 0 ? 'mal' : ''}"><b>${cuando}</b><span>${esc(fecha(listo && p.completado ? p.completado : p.vence))}${!listo && p.ultimoAviso ? ' · avisado el ' + esc(p.ultimoAviso.slice(8) + '-' + p.ultimoAviso.slice(5, 7)) : ''}</span></div>
   <div class="acc">${listo ? '' : `<button data-avisar="${esc(p.id)}">Avisar</button>`}<button data-editar="${esc(p.id)}">Editar</button></div></li>`;
 }
@@ -172,18 +174,22 @@ function pintar() {
     return g.length ? `<section><h2>${t}<small>${g.length}</small></h2><ul>${g.map(fila).join('')}</ul></section>` : '';
   }).join('');
   $('lista').innerHTML = html || (todos.length ? '<div class="vacio"><h2>Nada coincide</h2>Prueba con otra búsqueda o quita los filtros.</div>'
-    : '<div class="vacio"><h2>Aún no hay documentos</h2>Agrega el primero con su responsable y fecha límite. La web le avisará por correo cuando se acerque el plazo.</div>');
+    : '<div class="vacio"><h2>Aún no hay documentos</h2>Agrega el primero con su responsable y su fecha. La web le avisará por correo cuando se acerque el plazo.</div>');
 }
 
 function abrirDoc(p) {
   actual = p || null;
   $('t-doc').textContent = p ? 'Editar documento' : 'Agregar documento';
-  const v = p || { accion: 'enviar' };
+  const v = p || { accion: 'renovar' };
   for (const c of ['documento', 'accion', 'vence', 'destino', 'responsable', 'notas']) $(c).value = v[c] || '';
   $('email').value = v.correo || ''; $('b-borrar').hidden = !p; $('e-doc').textContent = '';
   $('accion').onchange(); $('d-doc').showModal(); $('documento').focus();
 }
-$('accion').onchange = () => $('l-destino').textContent = $('accion').value === 'subir' ? 'Dónde se sube' : 'A quién se envía';
+$('accion').onchange = () => {
+  const a = $('accion').value;
+  $('l-destino').textContent = { subir: 'Dónde se sube', renovar: 'Dónde se renueva (opcional)' }[a] || 'A quién se envía';
+  $('l-vence').textContent = a === 'renovar' ? 'Fecha en que caduca' : 'Fecha límite';
+};
 $('responsable').onchange = () => {
   const p = datos.pendientes.find(x => x.responsable.toLowerCase() === $('responsable').value.trim().toLowerCase());
   if (p && !$('email').value) $('email').value = p.correo;
@@ -205,14 +211,14 @@ $('hora').innerHTML = [...Array(24).keys()].map(h => `<option value="${h}">${h}:
 $('b-config').onclick = () => {
   const c = datos.config;
   $('activo').checked = c.activo; $('soloHabiles').checked = c.soloHabiles;
-  $('diasAntes').value = c.diasAntes.join(', '); $('insistirCada').value = c.insistirCada; $('hora').value = c.hora;
+  $('diasAntes').value = c.diasAntes.join(', '); $('diasCaduca').value = c.diasCaduca.join(', '); $('incluirEnlace').checked = c.incluirEnlace; $('insistirCada').value = c.insistirCada; $('hora').value = c.hora;
   $('resumenA').value = c.resumenA.join(', '); $('zona').textContent = 'Zona horaria: ' + datos.zona; $('e-config').textContent = '';
   $('d-config').showModal();
 };
 $('f-config').onsubmit = async e => {
   e.preventDefault();
   const partes = id => $(id).value.split(/[,;\s]+/).filter(Boolean);
-  const c = { activo: $('activo').checked, soloHabiles: $('soloHabiles').checked, diasAntes: partes('diasAntes'), insistirCada: $('insistirCada').value, hora: $('hora').value, resumenA: partes('resumenA') };
+  const c = { activo: $('activo').checked, soloHabiles: $('soloHabiles').checked, diasAntes: partes('diasAntes'), diasCaduca: partes('diasCaduca'), incluirEnlace: $('incluirEnlace').checked, insistirCada: $('insistirCada').value, hora: $('hora').value, resumenA: partes('resumenA') };
   if (await cambiar(api('apiConfig', c), { boton: e.submitter, error: $('e-config'), dialogo: $('d-config') })) toast('Avisos actualizados');
 };
 

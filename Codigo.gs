@@ -5,7 +5,7 @@
  */
 const HOJA = 'Pendientes';
 const COLUMNAS = ['id', 'documento', 'accion', 'destino', 'responsable', 'correo', 'vence', 'notas', 'estado', 'creado', 'completado', 'ultimoAviso'];
-const CONFIG_INICIAL = { activo: true, hora: 8, diasAntes: [3, 1, 0], insistirCada: 2, soloHabiles: true, resumenA: [] };
+const CONFIG_INICIAL = { activo: true, hora: 8, diasAntes: [3, 1, 0], diasCaduca: [30, 15, 7, 1, 0], insistirCada: 2, soloHabiles: true, resumenA: [], incluirEnlace: false };
 
 /* ---------- Instalación ---------- */
 
@@ -57,8 +57,8 @@ function apiGuardar(datos) {
   return conBloqueo_(() => {
     const previo = leer_().find(p => p.id === String(datos.id || ''));
     const p = Object.assign({ id: Utilities.getUuid(), estado: 'pendiente', creado: hoy_(), completado: '', ultimoAviso: '' }, previo, limpio);
-    // Si cambia la fecha o la persona, los avisos empiezan de nuevo.
-    if (previo && (previo.vence !== p.vence || previo.correo !== p.correo)) p.ultimoAviso = '';
+    // Si cambia la fecha, el tipo o la persona, los avisos empiezan de nuevo.
+    if (previo && (previo.vence !== p.vence || previo.accion !== p.accion || previo.correo !== p.correo)) p.ultimoAviso = '';
     escribir_(p);
     return estado_();
   });
@@ -87,17 +87,22 @@ function apiConfig(c) {
     if (!Number.isInteger(n) || n < min || n > max) throw new Error(nombre + ' debe ser un número entre ' + min + ' y ' + max + '.');
     return n;
   };
-  const dias = [...new Set((c.diasAntes || []).map(d => entero(d, 0, 60, 'Cada día de aviso')))].sort((a, b) => b - a);
-  if (!dias.length) throw new Error('Indica al menos un día de aviso.');
+  const plazos = lista => {
+    const dias = [...new Set((lista || []).map(d => entero(d, 0, 365, 'Cada día de aviso')))].sort((a, b) => b - a);
+    if (!dias.length) throw new Error('Indica al menos un día de aviso.');
+    return dias;
+  };
   const correos = [...new Set((c.resumenA || []).map(x => String(x).trim().toLowerCase()).filter(Boolean))];
   correos.forEach(validarCorreo_);
   const config = {
     activo: !!c.activo,
     hora: entero(c.hora, 0, 23, 'La hora'),
-    diasAntes: dias,
+    diasAntes: plazos(c.diasAntes),
+    diasCaduca: plazos(c.diasCaduca),
     insistirCada: entero(c.insistirCada, 1, 30, 'La insistencia'),
     soloHabiles: !!c.soloHabiles,
-    resumenA: correos
+    resumenA: correos,
+    incluirEnlace: !!c.incluirEnlace
   };
   return conBloqueo_(() => {
     PropertiesService.getScriptProperties().setProperty('config', JSON.stringify(config));
@@ -150,7 +155,7 @@ function enviarAvisosDiarios() {
     const abiertos = pendientes.filter(p => dias_(hoy, p.vence) <= 7);
     if (cfg.resumenA.length && abiertos.length && props.getProperty('ultimoResumen') !== hoy) {
       try {
-        MailApp.sendEmail({ to: cfg.resumenA.join(','), subject: 'Resumen: ' + asunto_(abiertos, hoy), htmlBody: cuerpo_('', abiertos, hoy), name: 'Documentos pendientes' });
+        mandar_(cfg.resumenA.join(','), 'Resumen: ' + asunto_(abiertos, hoy), '', abiertos, hoy);
         props.setProperty('ultimoResumen', hoy);
       } catch (e) {
         errores.push('resumen: ' + e.message);
@@ -162,54 +167,80 @@ function enviarAvisosDiarios() {
 }
 
 /**
- * Antes de vencer: un aviso por cada plazo configurado (por ejemplo 3, 1 y 0 días antes).
+ * Antes de vencer: un aviso por cada plazo configurado, con plazos propios para lo que caduca.
  * Si un día no se envió, el siguiente lo recupera. Después de vencer: insiste cada N días.
  */
 function tocaAviso_(p, hoy, cfg) {
   if (p.estado === 'listo' || !p.vence || !p.correo) return false;
   const faltan = dias_(hoy, p.vence);
   if (faltan < 0) return !p.ultimoAviso || p.ultimoAviso <= p.vence || dias_(p.ultimoAviso, hoy) >= cfg.insistirCada;
-  const plazos = cfg.diasAntes.filter(d => d >= faltan);
+  const plazos = (p.accion === 'renovar' ? cfg.diasCaduca : cfg.diasAntes).filter(d => d >= faltan);
   if (!plazos.length) return false;
   return !p.ultimoAviso || dias_(p.ultimoAviso, p.vence) > Math.min.apply(null, plazos);
 }
 
 function enviar_(correo, nombre, lista, hoy) {
   if (MailApp.getRemainingDailyQuota() < 1) throw new Error('Se alcanzó el límite diario de correos de Google.');
-  MailApp.sendEmail({ to: correo, subject: asunto_(lista, hoy), htmlBody: cuerpo_(nombre, lista, hoy), name: 'Documentos pendientes' });
+  mandar_(correo, asunto_(lista, hoy), nombre, lista, hoy);
+}
+
+/**
+ * Correo sencillo, con versión en texto y a nombre de la propia cuenta, para no parecer publicidad.
+ * El enlace a script.google.com va apagado de inicio porque los filtros de correo suelen desconfiar de él.
+ */
+function mandar_(para, asunto, nombre, lista, hoy) {
+  MailApp.sendEmail({ to: para, subject: asunto, body: textoPlano_(nombre, lista, hoy), htmlBody: cuerpo_(nombre, lista, hoy) });
 }
 
 function asunto_(lista, hoy) {
+  if (lista.length === 1) {
+    const plazo = plazo_(lista[0], hoy);
+    return lista[0].documento + ': ' + plazo.charAt(0).toLowerCase() + plazo.slice(1);
+  }
   const atrasados = lista.filter(p => dias_(hoy, p.vence) < 0).length;
-  if (lista.length === 1) return (atrasados ? 'Atrasado: ' : 'Pendiente: ') + accion_(lista[0]) + ' ' + lista[0].documento;
-  return lista.length + ' documentos pendientes' + (atrasados ? ', ' + atrasados + (atrasados === 1 ? ' atrasado' : ' atrasados') : '');
+  return lista.length + ' documentos por revisar' + (atrasados ? ', ' + atrasados + ' fuera de plazo' : '');
+}
+
+/** Partes comunes de las versiones en texto y en HTML. */
+function partes_(nombre, lista, hoy) {
+  return {
+    saludo: nombre ? 'Hola ' + nombre + ', te recuerdo ' + (lista.length === 1 ? 'este documento' : 'estos documentos') + ':'
+      : 'Estos documentos están fuera de plazo o su fecha llega en los próximos 7 días:',
+    items: lista.slice().sort((a, b) => a.vence < b.vence ? -1 : 1).map(p => ({
+      titulo: p.documento,
+      lineas: [
+        plazo_(p, hoy) + ' (' + p.vence.split('-').reverse().join('-') + ')',
+        tarea_(p) + (nombre ? '' : ', a cargo de ' + p.responsable),
+        p.notas
+      ].filter(Boolean)
+    })),
+    url: leerConfig_().incluirEnlace ? enlace_() : ''
+  };
+}
+
+function textoPlano_(nombre, lista, hoy) {
+  const c = partes_(nombre, lista, hoy);
+  return [c.saludo].concat(c.items.map(i => [i.titulo].concat(i.lineas).join('\n')), c.url ? 'Lista completa: ' + c.url : []).join('\n\n');
 }
 
 function cuerpo_(nombre, lista, hoy) {
-  const filas = lista.slice().sort((a, b) => a.vence < b.vence ? -1 : 1).map(p => {
-    const n = dias_(hoy, p.vence);
-    return '<tr><td style="padding:14px 0;border-top:1px solid #d5dada">'
-      + '<div style="font-size:17px;font-weight:600">' + esc_(p.documento) + '</div>'
-      + '<div style="color:#4b5558">' + accion_(p) + (p.destino ? (p.accion === 'subir' ? ' en ' : ' a ') + esc_(p.destino) : '')
-      + (nombre ? '' : ' · ' + esc_(p.responsable)) + '</div>'
-      + '<div style="font-weight:600;color:' + (n < 0 ? '#b3261e' : '#0b5d63') + '">' + plazo_(n) + ' (' + p.vence.split('-').reverse().join('-') + ')</div>'
-      + (p.notas ? '<div style="color:#4b5558">' + esc_(p.notas) + '</div>' : '') + '</td></tr>';
-  }).join('');
-  const url = enlace_();
-  return '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#14161a;max-width:560px">'
-    + '<p>' + (nombre ? 'Hola ' + esc_(nombre) + ', tienes esto pendiente:' : 'Esto está atrasado o vence en los próximos 7 días:') + '</p>'
-    + '<table width="100%" cellspacing="0" cellpadding="0">' + filas + '</table>'
-    + (url ? '<p style="margin-top:20px"><a href="' + esc_(url) + '" style="background:#0b5d63;color:#fff;padding:12px 18px;text-decoration:none;display:inline-block">Abrir la lista y marcar como listo</a></p>' : '')
-    + '</div>';
+  const c = partes_(nombre, lista, hoy);
+  return '<p>' + esc_(c.saludo) + '</p>'
+    + c.items.map(i => '<p><b>' + esc_(i.titulo) + '</b><br>' + i.lineas.map(esc_).join('<br>') + '</p>').join('')
+    + (c.url ? '<p><a href="' + esc_(c.url) + '">Abrir la lista completa</a></p>' : '');
 }
 
-function accion_(p) { return p.accion === 'subir' ? 'Subir' : 'Enviar'; }
-function plazo_(n) {
-  if (n < -1) return 'Atrasado hace ' + -n + ' días';
-  if (n === -1) return 'Venció ayer';
-  if (n === 0) return 'Vence hoy';
-  if (n === 1) return 'Vence mañana';
-  return 'Vence en ' + n + ' días';
+function tarea_(p) {
+  const verbo = { subir: 'Subir', renovar: 'Renovar' }[p.accion] || 'Enviar';
+  return verbo + (p.destino ? (p.accion === 'enviar' ? ' a ' : ' en ') + p.destino : '');
+}
+
+function plazo_(p, hoy) {
+  const n = dias_(hoy, p.vence);
+  const caduca = p.accion === 'renovar';
+  if (n === -1) return caduca ? 'Caducó ayer' : 'Venció ayer';
+  if (n < 0) return (caduca ? 'Caducó hace ' : 'Venció hace ') + -n + ' días';
+  return (caduca ? 'Caduca ' : 'Vence ') + (n === 0 ? 'hoy' : n === 1 ? 'mañana' : 'en ' + n + ' días');
 }
 
 /* ---------- Datos ---------- */
@@ -273,7 +304,7 @@ function validar_(d) {
   const texto = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
   const p = {
     documento: texto(d.documento, 200),
-    accion: d.accion === 'subir' ? 'subir' : 'enviar',
+    accion: ['subir', 'renovar'].includes(d.accion) ? d.accion : 'enviar',
     destino: texto(d.destino, 200),
     responsable: texto(d.responsable, 100),
     correo: texto(d.correo, 200).toLowerCase(),
@@ -284,7 +315,7 @@ function validar_(d) {
   if (!p.responsable) throw new Error('Escribe quién es responsable.');
   validarCorreo_(p.correo);
   const f = new Date(p.vence + 'T12:00:00Z');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.vence) || isNaN(f) || f.toISOString().slice(0, 10) !== p.vence) throw new Error('Elige una fecha límite válida.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.vence) || isNaN(f) || f.toISOString().slice(0, 10) !== p.vence) throw new Error('Elige una fecha válida.');
   return p;
 }
 
