@@ -7,6 +7,6 @@ Web para llevar la lista de documentos por enviar o subir y avisar por correo a 
 - `Instalacion.md`: pasos para instalarla en una cuenta de Google.
 - `desarrollo/`: pruebas, imitación de los servicios de Google y demo con datos de ejemplo.
 
-La clave del equipo se genera al instalar y queda en las propiedades del script, no en este repositorio.
+La web no pide clave: quien tenga el enlace de la instalación puede ver y cambiar la lista. No guardes ese enlace en este repositorio.
 
 Pruebas: `node desarrollo/prueba.js`

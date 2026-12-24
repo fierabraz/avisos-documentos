@@ -72,11 +72,6 @@ form small{display:block;color:var(--sua);font-weight:400;font-size:14px}
 <main>
   <p style="margin:16px 0 0;color:var(--sua);font-size:15px">Demostración con datos de ejemplo. No envía correos y los cambios se pierden al recargar.</p>
   <div class="vacio" id="cargando">Cargando la lista…</div>
-  <form id="f-clave" hidden style="max-width:420px;margin:48px auto">
-    <h2 style="padding:0">Clave del equipo</h2>
-    <label for="clave">Escribe la clave o abre el enlace completo que te compartieron<input id="clave" autocomplete="off" required></label>
-    <p class="err" id="e-clave" role="alert"></p><button class="p">Entrar</button>
-  </form>
   <div class="filtros" id="filtros" hidden>
     <input id="q" type="search" placeholder="Buscar documento o destino" aria-label="Buscar">
     <select id="f-persona" aria-label="Responsable"></select>
@@ -132,7 +127,6 @@ const CONFIG_INICIAL = { activo: true, hora: 8, diasAntes: [3, 1, 0], insistirCa
 /** Ejecutar una vez desde el editor. Se puede repetir sin perder datos. */
 function instalar() {
   const props = PropertiesService.getScriptProperties();
-  if (!props.getProperty('clave')) props.setProperty('clave', Utilities.getUuid().replace(/-/g, '').slice(0, 20));
   if (!props.getProperty('config')) props.setProperty('config', JSON.stringify(CONFIG_INICIAL));
   hoja_();
   programar_(leerConfig_().hora);
@@ -169,13 +163,11 @@ function doGet() {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
-function apiCargar(clave) {
-  autorizar_(clave);
+function apiCargar() {
   return estado_();
 }
 
-function apiGuardar(clave, datos) {
-  autorizar_(clave);
+function apiGuardar(datos) {
   const limpio = validar_(datos);
   return conBloqueo_(() => {
     const previo = leer_().find(p => p.id === String(datos.id || ''));
@@ -187,8 +179,7 @@ function apiGuardar(clave, datos) {
   });
 }
 
-function apiMarcar(clave, id, listo) {
-  autorizar_(clave);
+function apiMarcar(id, listo) {
   return conBloqueo_(() => {
     const p = buscar_(id);
     p.estado = listo ? 'listo' : 'pendiente';
@@ -198,16 +189,14 @@ function apiMarcar(clave, id, listo) {
   });
 }
 
-function apiBorrar(clave, id) {
-  autorizar_(clave);
+function apiBorrar(id) {
   return conBloqueo_(() => {
     hoja_().deleteRow(buscar_(id)._fila);
     return estado_();
   });
 }
 
-function apiConfig(clave, c) {
-  autorizar_(clave);
+function apiConfig(c) {
   const entero = (v, min, max, nombre) => {
     const n = Number(v);
     if (!Number.isInteger(n) || n < min || n > max) throw new Error(nombre + ' debe ser un número entre ' + min + ' y ' + max + '.');
@@ -232,14 +221,12 @@ function apiConfig(clave, c) {
   });
 }
 
-function apiVistaPrevia(clave, id) {
-  autorizar_(clave);
+function apiVistaPrevia(id) {
   const p = buscar_(id);
   return { para: p.correo, asunto: asunto_([p], hoy_()), html: cuerpo_(p.responsable, [p], hoy_()) };
 }
 
-function apiAvisarAhora(clave, id) {
-  autorizar_(clave);
+function apiAvisarAhora(id) {
   return conBloqueo_(() => {
     const p = buscar_(id);
     if (p.estado === 'listo') throw new Error('Este documento ya está listo.');
@@ -422,19 +409,12 @@ function validarCorreo_(c) {
 
 /* ---------- Utilidades ---------- */
 
-function autorizar_(clave) {
-  const real = PropertiesService.getScriptProperties().getProperty('clave');
-  if (!real || String(clave || '') !== real) throw new Error('CLAVE');
-}
-
 function leerConfig_() {
   return Object.assign({}, CONFIG_INICIAL, JSON.parse(PropertiesService.getScriptProperties().getProperty('config') || '{}'));
 }
 
 function enlace_() {
-  const props = PropertiesService.getScriptProperties();
-  const url = props.getProperty('url');
-  return url ? url + '?k=' + props.getProperty('clave') : '';
+  return PropertiesService.getScriptProperties().getProperty('url') || '';
 }
 
 function conBloqueo_(f) {
@@ -486,12 +466,12 @@ if (typeof module !== 'undefined') module.exports = crearGas;
 const G = crearGas({ zona: Intl.DateTimeFormat().resolvedOptions().timeZone });
 const servidor = new Function(...Object.keys(G.g), '"use strict";' + document.getElementById('codigo').textContent + ';return { instalar, doGet, apiCargar, apiGuardar, apiMarcar, apiBorrar, apiConfig, apiVistaPrevia, apiAvisarAhora, hoy_ };')(...Object.values(G.g));
 servidor.instalar(); servidor.doGet();
-const k = G.props.clave, dia = n => new Date(Date.parse(servidor.hoy_() + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const dia = n => new Date(Date.parse(servidor.hoy_() + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 [['Contrato de arriendo firmado','enviar','Corredora','Ana Soto',-2,'Falta la firma del aval'],['Liquidaciones de sueldo','subir','Portal de la Dirección del Trabajo','Luis Vera',0,''],['Certificado de cotizaciones','enviar','Contadora','Ana Soto',1,''],['Factura de mantención','subir','Carpeta compartida','Marta Díaz',5,''],['Póliza de seguro renovada','enviar','Administración','Luis Vera',18,''],['Acta de la reunión','subir','Carpeta compartida','Marta Díaz',-6,'']]
-.forEach((d, i) => { const e = servidor.apiGuardar(k, { documento: d[0], accion: d[1], destino: d[2], responsable: d[3], correo: d[3].split(' ')[0].toLowerCase() + '@ejemplo.com', vence: dia(d[4]), notas: d[5] }); if (i === 5) servidor.apiMarcar(k, e.pendientes[5].id, true); });
+.forEach((d, i) => { const e = servidor.apiGuardar({ documento: d[0], accion: d[1], destino: d[2], responsable: d[3], correo: d[3].split(' ')[0].toLowerCase() + '@ejemplo.com', vence: dia(d[4]), notas: d[5] }); if (i === 5) servidor.apiMarcar(e.pendientes[5].id, true); });
 const corredor = (ok, mal) => new Proxy({}, { get: (_, n) => n === 'withSuccessHandler' ? f => corredor(f, mal) : n === 'withFailureHandler' ? f => corredor(ok, f)
   : (...a) => setTimeout(() => { let r; try { r = structuredClone(servidor[n](...a)); } catch (e) { return mal(e); } ok(r); }, 120) });
-window.google = { script: { run: corredor(), url: { getLocation: f => f({ parameter: { k } }) } } };
+window.google = { script: { run: corredor() } };
 window.ENVIO_DEMO = 'Demostración: aquí se habría enviado el correo';
 }
 </script>
@@ -501,9 +481,9 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const dias = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
 const fecha = f => new Date(f + 'T12:00:00Z').toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-let clave = '', datos = null, actual = null, reloj;
+let datos = null, actual = null, reloj;
 
-const api = (fn, ...args) => new Promise((ok, mal) => google.script.run.withSuccessHandler(ok).withFailureHandler(mal)[fn](clave, ...args));
+const api = (fn, ...args) => new Promise((ok, mal) => google.script.run.withSuccessHandler(ok).withFailureHandler(mal)[fn](...args));
 const mensaje = e => String(e && e.message || e).replace(/^(Error|Exception): /, '');
 
 function toast(texto, deshacer) {
@@ -511,9 +491,6 @@ function toast(texto, deshacer) {
   t.querySelector('span').textContent = texto;
   b.hidden = !deshacer; b.onclick = () => { t.hidden = true; deshacer(); };
   t.hidden = false; clearTimeout(reloj); reloj = setTimeout(() => t.hidden = true, 7000);
-}
-function pedirClave(error) {
-  $('cargando').hidden = true; $('f-clave').hidden = false; $('e-clave').textContent = error || '';
 }
 /* Ejecuta un cambio en el servidor, vuelve a dibujar y muestra el error donde corresponde. */
 async function cambiar(promesa, { boton, error, dialogo } = {}) {
@@ -535,7 +512,7 @@ function fila(p) {
 function pintar() {
   const todos = datos.pendientes, abiertos = todos.filter(p => p.estado !== 'listo');
   for (const id of ['b-config', 'b-nuevo', 'cifras']) $(id).hidden = false;
-  $('cargando').hidden = $('f-clave').hidden = true;
+  $('cargando').hidden = true;
   $('filtros').hidden = !todos.length;
   $('n-atr').textContent = abiertos.filter(p => p.vence < datos.hoy).length;
   $('n-sem').textContent = abiertos.filter(p => { const n = dias(datos.hoy, p.vence); return n >= 0 && n <= 7; }).length;
@@ -626,23 +603,10 @@ document.querySelectorAll('[data-cerrar]').forEach(b => b.onclick = () => b.clos
 $('q').oninput = $('f-persona').onchange = $('f-accion').onchange = () => pintar();
 
 async function entrar() {
-  try { datos = await api('apiCargar'); try { localStorage.setItem('clave-docs', clave); } catch (e) {} pintar(); }
-  catch (e) {
-    const m = mensaje(e);
-    if (m.includes('CLAVE')) pedirClave(clave ? 'La clave no es correcta.' : '');
-    else { $('cargando').hidden = false; $('cargando').textContent = 'No se pudo cargar la lista. ' + m; }
-  }
+  try { datos = await api('apiCargar'); pintar(); }
+  catch (e) { $('cargando').textContent = 'No se pudo cargar la lista. ' + mensaje(e); }
 }
-$('f-clave').onsubmit = e => {
-  e.preventDefault();
-  const v = $('clave').value.trim(), m = v.match(/[?&]k=([^&#]+)/);
-  clave = m ? m[1] : v; entrar();
-};
-google.script.url.getLocation(l => {
-  clave = l.parameter.k || '';
-  if (!clave) try { clave = localStorage.getItem('clave-docs') || ''; } catch (e) {}
-  entrar();
-});
+entrar();
 }
 </script>
 </body>

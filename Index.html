@@ -71,11 +71,6 @@ form small{display:block;color:var(--sua);font-weight:400;font-size:14px}
 </header>
 <main>
   <div class="vacio" id="cargando">Cargando la lista…</div>
-  <form id="f-clave" hidden style="max-width:420px;margin:48px auto">
-    <h2 style="padding:0">Clave del equipo</h2>
-    <label for="clave">Escribe la clave o abre el enlace completo que te compartieron<input id="clave" autocomplete="off" required></label>
-    <p class="err" id="e-clave" role="alert"></p><button class="p">Entrar</button>
-  </form>
   <div class="filtros" id="filtros" hidden>
     <input id="q" type="search" placeholder="Buscar documento o destino" aria-label="Buscar">
     <select id="f-persona" aria-label="Responsable"></select>
@@ -123,9 +118,9 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const dias = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
 const fecha = f => new Date(f + 'T12:00:00Z').toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-let clave = '', datos = null, actual = null, reloj;
+let datos = null, actual = null, reloj;
 
-const api = (fn, ...args) => new Promise((ok, mal) => google.script.run.withSuccessHandler(ok).withFailureHandler(mal)[fn](clave, ...args));
+const api = (fn, ...args) => new Promise((ok, mal) => google.script.run.withSuccessHandler(ok).withFailureHandler(mal)[fn](...args));
 const mensaje = e => String(e && e.message || e).replace(/^(Error|Exception): /, '');
 
 function toast(texto, deshacer) {
@@ -133,9 +128,6 @@ function toast(texto, deshacer) {
   t.querySelector('span').textContent = texto;
   b.hidden = !deshacer; b.onclick = () => { t.hidden = true; deshacer(); };
   t.hidden = false; clearTimeout(reloj); reloj = setTimeout(() => t.hidden = true, 7000);
-}
-function pedirClave(error) {
-  $('cargando').hidden = true; $('f-clave').hidden = false; $('e-clave').textContent = error || '';
 }
 /* Ejecuta un cambio en el servidor, vuelve a dibujar y muestra el error donde corresponde. */
 async function cambiar(promesa, { boton, error, dialogo } = {}) {
@@ -157,7 +149,7 @@ function fila(p) {
 function pintar() {
   const todos = datos.pendientes, abiertos = todos.filter(p => p.estado !== 'listo');
   for (const id of ['b-config', 'b-nuevo', 'cifras']) $(id).hidden = false;
-  $('cargando').hidden = $('f-clave').hidden = true;
+  $('cargando').hidden = true;
   $('filtros').hidden = !todos.length;
   $('n-atr').textContent = abiertos.filter(p => p.vence < datos.hoy).length;
   $('n-sem').textContent = abiertos.filter(p => { const n = dias(datos.hoy, p.vence); return n >= 0 && n <= 7; }).length;
@@ -248,23 +240,10 @@ document.querySelectorAll('[data-cerrar]').forEach(b => b.onclick = () => b.clos
 $('q').oninput = $('f-persona').onchange = $('f-accion').onchange = () => pintar();
 
 async function entrar() {
-  try { datos = await api('apiCargar'); try { localStorage.setItem('clave-docs', clave); } catch (e) {} pintar(); }
-  catch (e) {
-    const m = mensaje(e);
-    if (m.includes('CLAVE')) pedirClave(clave ? 'La clave no es correcta.' : '');
-    else { $('cargando').hidden = false; $('cargando').textContent = 'No se pudo cargar la lista. ' + m; }
-  }
+  try { datos = await api('apiCargar'); pintar(); }
+  catch (e) { $('cargando').textContent = 'No se pudo cargar la lista. ' + mensaje(e); }
 }
-$('f-clave').onsubmit = e => {
-  e.preventDefault();
-  const v = $('clave').value.trim(), m = v.match(/[?&]k=([^&#]+)/);
-  clave = m ? m[1] : v; entrar();
-};
-google.script.url.getLocation(l => {
-  clave = l.parameter.k || '';
-  if (!clave) try { clave = localStorage.getItem('clave-docs') || ''; } catch (e) {}
-  entrar();
-});
+entrar();
 }
 </script>
 </body>

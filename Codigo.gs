@@ -12,7 +12,6 @@ const CONFIG_INICIAL = { activo: true, hora: 8, diasAntes: [3, 1, 0], insistirCa
 /** Ejecutar una vez desde el editor. Se puede repetir sin perder datos. */
 function instalar() {
   const props = PropertiesService.getScriptProperties();
-  if (!props.getProperty('clave')) props.setProperty('clave', Utilities.getUuid().replace(/-/g, '').slice(0, 20));
   if (!props.getProperty('config')) props.setProperty('config', JSON.stringify(CONFIG_INICIAL));
   hoja_();
   programar_(leerConfig_().hora);
@@ -49,13 +48,11 @@ function doGet() {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
-function apiCargar(clave) {
-  autorizar_(clave);
+function apiCargar() {
   return estado_();
 }
 
-function apiGuardar(clave, datos) {
-  autorizar_(clave);
+function apiGuardar(datos) {
   const limpio = validar_(datos);
   return conBloqueo_(() => {
     const previo = leer_().find(p => p.id === String(datos.id || ''));
@@ -67,8 +64,7 @@ function apiGuardar(clave, datos) {
   });
 }
 
-function apiMarcar(clave, id, listo) {
-  autorizar_(clave);
+function apiMarcar(id, listo) {
   return conBloqueo_(() => {
     const p = buscar_(id);
     p.estado = listo ? 'listo' : 'pendiente';
@@ -78,16 +74,14 @@ function apiMarcar(clave, id, listo) {
   });
 }
 
-function apiBorrar(clave, id) {
-  autorizar_(clave);
+function apiBorrar(id) {
   return conBloqueo_(() => {
     hoja_().deleteRow(buscar_(id)._fila);
     return estado_();
   });
 }
 
-function apiConfig(clave, c) {
-  autorizar_(clave);
+function apiConfig(c) {
   const entero = (v, min, max, nombre) => {
     const n = Number(v);
     if (!Number.isInteger(n) || n < min || n > max) throw new Error(nombre + ' debe ser un número entre ' + min + ' y ' + max + '.');
@@ -112,14 +106,12 @@ function apiConfig(clave, c) {
   });
 }
 
-function apiVistaPrevia(clave, id) {
-  autorizar_(clave);
+function apiVistaPrevia(id) {
   const p = buscar_(id);
   return { para: p.correo, asunto: asunto_([p], hoy_()), html: cuerpo_(p.responsable, [p], hoy_()) };
 }
 
-function apiAvisarAhora(clave, id) {
-  autorizar_(clave);
+function apiAvisarAhora(id) {
   return conBloqueo_(() => {
     const p = buscar_(id);
     if (p.estado === 'listo') throw new Error('Este documento ya está listo.');
@@ -302,19 +294,12 @@ function validarCorreo_(c) {
 
 /* ---------- Utilidades ---------- */
 
-function autorizar_(clave) {
-  const real = PropertiesService.getScriptProperties().getProperty('clave');
-  if (!real || String(clave || '') !== real) throw new Error('CLAVE');
-}
-
 function leerConfig_() {
   return Object.assign({}, CONFIG_INICIAL, JSON.parse(PropertiesService.getScriptProperties().getProperty('config') || '{}'));
 }
 
 function enlace_() {
-  const props = PropertiesService.getScriptProperties();
-  const url = props.getProperty('url');
-  return url ? url + '?k=' + props.getProperty('clave') : '';
+  return PropertiesService.getScriptProperties().getProperty('url') || '';
 }
 
 function conBloqueo_(f) {
